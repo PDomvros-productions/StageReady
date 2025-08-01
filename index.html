@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StageReady - A Theatre Quiz Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+body {
+    font-family: 'Roboto', sans-serif;
+    background-color: #1a1a1a;
+    color: #f0e6d2;
+    background-image: url('1.jpg');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+    image-rendering: -webkit-optimize-contrast; /* Chrome/Safari */
+    image-rendering: crisp-edges; /* Firefox */
+    image-rendering: pixelated; /* Fallback */
+    -ms-interpolation-mode: nearest-neighbor; /* IE */
+}
+
+.main-container {
+    background-color: rgba(40, 40, 40, 0.1); /* Slightly transparent */
+    backdrop-filter: blur(5px);
+    border: 1px solid rgba(255, 215, 0, 0.3);
+}
+        .font-playfair {
+            font-family: 'Playfair Display', serif;
+        }
+        .btn {
+            transition: all 0.3s ease;
+        }
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.2);
+        }
+        .level-medallion {
+            filter: grayscale(100%) brightness(0.7);
+            transition: all 0.5s ease;
+            cursor: pointer;
+        }
+        .level-medallion.active {
+            filter: grayscale(0%) brightness(1);
+        }
+        .level-medallion.bronze { border: 6px solid #cd7f32; }
+        .level-medallion.silver { border: 6px solid #c0c0c0; }
+        .level-medallion.gold { border: 6px solid #ffd700; }
+        .level-medallion:not(.locked):hover {
+            filter: grayscale(0%) brightness(1.1);
+            transform: scale(1.05);
+        }
+        .choice-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .correct-answer {
+            background-color: #28a745 !important;
+            border-color: #28a745 !important;
+            color: white !important;
+        }
+        .incorrect-answer {
+            background-color: #dc3545 !important;
+            border-color: #dc3545 !important;
+            color: white !important;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0,0,0,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-box {
+            background-color: #1a1a1a;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+        }
+        .intro-frame {
+            border: 8px double #ffd700;
+            animation: gold-flash 2s infinite;
+            box-shadow: 0 0 20px #ffd700;
+        }
+        @keyframes gold-flash {
+            0% { box-shadow: 0 0 10px #ffd700; }
+            50% { box-shadow: 0 0 30px #fff; }
+            100% { box-shadow: 0 0 10px #ffd700; }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+
+    <div id="app-container" class="main-container w-full max-w-4xl mx-auto rounded-xl shadow-2xl overflow-hidden">
+        
+        <!-- Introduction Screen -->
+        <div id="intro-screen" class="p-8 sm:p-12 intro-frame">
+            <header class="text-center mb-6">
+                <h1 class="font-playfair text-4xl sm:text-6xl font-bold text-yellow-400">StageReady</h1>
+                <p class="text-yellow-200/80 mt-4 text-lg">The Ultimate Theatre Quiz</p>
+            </header>
+            <div class="text-center text-yellow-100/90 space-y-4 max-w-2xl mx-auto">
+                <p>Welcome to StageReady, an app for those who love the theatre! Test your knowledge across five levels of difficulty, from 'The Understudy' to the prestigious 'Dramaturge'.</p>
+                <p>In each level, you will face up to 20 questions. First, guess the play a famous line comes from. Answer correctly for a chance to earn bonus points by naming the author and the character who spoke the line.</p>
+                <p>Achieve a high score to earn a bronze, silver, or gold medal for each level. Do you have what it takes to master the stage?</p>
+                <p class="text-yellow-300/70 italic mt-6">Devised by Panagiotis Domvros, English and Drama Teacher</p>
+            </div>
+            <div class="text-center mt-8">
+                <button onclick="showLevelSelect()" class="btn bg-yellow-500 hover:bg-yellow-400 text-gray-900 font-bold py-3 px-8 rounded-lg text-xl">Begin</button>
+            </div>
+        </div>
+
+        <!-- Level Select Screen -->
+        <div id="level-select-screen" class="p-8 sm:p-12 hidden">
+            <div class="flex justify-between items-center mb-8">
+                <button onclick="showScreen(introScreen)" class="btn bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg">← Back</button>
+                <h2 class="font-playfair text-3xl sm:text-4xl text-center text-yellow-400">Select Your Stage</h2>
+                <div class="w-20"></div> <!-- Spacer -->
+            </div>
+            <div id="medallions-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+                <!-- Medallions will be injected here by JS -->
+            </div>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="p-4 sm:p-8 hidden">
+             <div class="flex justify-between items-center mb-4">
+                <button onclick="confirmQuitLevel()" class="btn bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg">🏠 Home</button>
+                <div class="text-lg">Question: <span id="question-counter">1</span>/<span id="total-questions">20</span></div>
+                <div class="text-lg">Score: <span id="score-counter" class="font-bold">0</span></div>
+            </div>
+            
+            <div id="quote-card" class="bg-black/30 p-6 rounded-lg mb-6 min-h-[120px] flex items-center justify-center">
+                <p id="quote-text" class="text-xl sm:text-2xl text-center italic leading-relaxed"></p>
+            </div>
+
+            <div id="multiple-choice-area">
+                <p class="text-center mb-4 text-yellow-200/80">From which play is this line?</p>
+                <div id="choice-buttons" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+            </div>
+
+            <div id="bonus-area" class="hidden mt-6 space-y-6">
+                <div id="author-bonus" class="bg-black/20 p-4 rounded-lg">
+                    <label for="author-input" class="block text-center font-bold text-green-400 mb-2">BONUS: Name the Author!</label>
+                    <input type="text" id="author-input" class="w-full bg-gray-800 text-white p-2 rounded border border-gray-600 focus:outline-none focus:ring-2 focus:ring-yellow-500" placeholder="Type author's last name...">
+                    <p class="text-xs text-center mt-1 text-gray-400 italic">English or Greek accepted / Μπορείτε να γράψετε στα Αγγλικά ή στα Ελληνικά</p>
+                </div>
+                <div id="character-bonus" class="bg-black/20 p-4 rounded-lg">
+                     <label for="character-input" class="block text-center font-bold text-green-400 mb-2">EXTRA BONUS: Name the Character!</label>
+                    <input type="text" id="character-input" class="w-full bg-gray-800 text-white p-2 rounded border border-gray-600 focus:outline-none focus:ring-2 focus:ring-yellow-500" placeholder="Type character's name...">
+                    <p class="text-xs text-center mt-1 text-gray-400 italic">English or Greek accepted / Μπορείτε να γράψετε στα Αγγλικά ή στα Ελληνικά</p>
+                </div>
+                <button onclick="submitBonusAnswers()" class="btn w-full bg-yellow-600 hover:bg-yellow-500 text-white font-bold py-3 rounded-lg text-lg">Submit & See Results</button>
+            </div>
+            
+            <div id="feedback-area" class="hidden mt-6 bg-black/40 p-5 rounded-lg text-center">
+                 <h3 id="feedback-title" class="font-playfair text-3xl font-bold mb-2"></h3>
+                 <div id="feedback-text" class="space-y-2 mb-4"></div>
+                 <button id="next-question-btn" class="btn w-full bg-gray-600 hover:bg-gray-500 text-white font-bold py-3 px-4 rounded-lg text-lg">Next Question</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="quit-confirm-modal" class="modal-overlay hidden">
+        <div class="modal-box p-8 rounded-lg text-center w-full max-w-sm">
+            <h3 class="font-playfair text-2xl text-yellow-400 mb-4">Are you sure?</h3>
+            <p class="mb-6">If you leave now, your progress in this level will be lost.</p>
+            <div class="flex justify-center gap-4">
+                <button onclick="closeModal('quit-confirm-modal'); showLevelSelect();" class="btn bg-red-600 hover:bg-red-500 text-white font-bold py-2 px-6 rounded-lg">Yes, Quit</button>
+                <button onclick="closeModal('quit-confirm-modal')" class="btn bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-6 rounded-lg">Cancel</button>
+            </div>
+        </div>
+    </div>
+    <div id="finish-level-modal" class="modal-overlay hidden">
+        <div id="finish-level-box" class="modal-box p-8 rounded-lg text-center w-full max-w-sm"></div>
+    </div>
+    <div id="info-modal" class="modal-overlay hidden">
+        <div class="modal-box p-8 rounded-lg text-center w-full max-w-sm">
+            <h3 id="info-modal-title" class="font-playfair text-2xl text-yellow-400 mb-4"></h3>
+            <p id="info-modal-text" class="mb-6"></p>
+            <button onclick="closeModal('info-modal')" class="btn bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-8 rounded-lg">OK</button>
+        </div>
+    </div>
+
+<footer class="text-center">
+    <div class="inline-block py-3 px-6 bg-black/80 text-yellow-100 text-sm rounded-t-xl border-t-2 border-yellow-500/40 shadow-lg">
+        <div class="curtain-effect whitespace-nowrap">✨✍️ Devised by Panagiotis Domvros, English and Drama Teacher © ✍️✨</div>
+    </div>
+</footer>
+
+<style>
+.curtain-effect {
+    background: linear-gradient(90deg, transparent 0%, #ffd70022 15%, #ffd70022 85%, transparent 100%);
+    padding: 0.5rem 1rem;
+    display: inline-block;
+}
+</style>
+
+    <script>
+        // --- LEVENSHTEIN DISTANCE FOR FUZZY MATCHING ---
+        function levenshtein(a, b) {
+            if (!a || !b) return 100;
+            a = a.toLowerCase();
+            b = b.toLowerCase();
+            const matrix = Array(b.length + 1).fill(null).map(() => Array(a.length + 1).fill(null));
+            for (let i = 0; i <= a.length; i += 1) { matrix[0][i] = i; }
+            for (let j = 0; j <= b.length; j += 1) { matrix[j][0] = j; }
+            for (let j = 1; j <= b.length; j += 1) {
+                for (let i = 1; i <= a.length; i += 1) {
+                    const indicator = a[i - 1] === b[j - 1] ? 0 : 1;
+                    matrix[j][i] = Math.min(
+                        matrix[j][i - 1] + 1, // deletion
+                        matrix[j - 1][i] + 1, // insertion
+                        matrix[j - 1][i - 1] + indicator, // substitution
+                    );
+                }
+            }
+            return matrix[b.length][a.length];
+        }
+
+        // --- DATA (109 Quotes Total) ---
+        const quotesDB = [
+            // Level 1: The Understudy (22 Quotes)
+            { quote: "To be, or not to be, that is the question.", play: "Hamlet", author: { en: "Shakespeare", gr: "Σαίξπηρ" }, character: { en: "Hamlet", gr: "Άμλετ" }, level: 1 },
+            { quote: "All the world’s a stage, And all the men and women merely players.", play: "As You Like It", author: { en: "Shakespeare", gr: "Σαίξπηρ" }, character: { en: "Jaques", gr: "Ιάκωβος" }, level: 1 },
+            { quote: "I have always depended on the kindness of strangers.", play: "A Streetcar Named Desire", author: { en: "Williams", gr: "Ουίλιαμς" }, character: { en: "Blanche DuBois", gr: "Μπλανς Ντιμπουά" }, level: 1 },
+            { quote: "The truth is rarely pure and never simple.", play: "The Importance of Being Earnest", author: { en: "Wilde", gr: "Ουάιλντ" }, character: { en: "Algernon Moncrieff", gr: "Άλτζερνον Μονκρίφ" }, level: 1 },
+            { quote: "Attention must be paid.", play: "Death of a Salesman", author: { en: "Miller", gr: "Μίλερ" }, character: { en: "Linda Loman", gr: "Λίντα Λόμαν" }, level: 1 },
+            { quote: "Nothing to be done.", play: "Waiting for Godot", author: { en: "Beckett", gr: "Μπέκετ" }, character: { en: "Vladimir", gr: "Βλαντιμίρ" }, level: 1 },
+            { quote: "What’s in a name? that which we call a rose by any other name would smell as sweet.", play: "Romeo and Juliet", author: { en: "Shakespeare", gr: "Σαίξπηρ" }, character: { en: "Juliet", gr: "Ιουλιέτα" }, level: 1 },
+            { quote: "I am in love with the world beyond these walls.", play: "Ivanov", author: { en: "Chekhov", gr: "Τσέχωφ" }, character: { en: "Sasha", gr: "Σάσα" }, level: 1 },
+            { quote: "I cannot eat half a loaf, nor half a life.", play: "How I Learned to Drive", author: { en: "Vogel", gr: "Βόγκελ" }, character: { en: "Li’l Bit", gr: "Λιλ Μπιτ" }, level: 1 },
+            { quote: "I am Oedipus.", play: "Oedipus Rex", author: { en: "Sophocles", gr: "Σοφοκλής" }, character: { en: "Oedipus", gr: "Οιδίποδας" }, level: 1 },
+            { quote: "Of all creatures that can feel and think, we women are the most unfortunate.", play: "Medea", author: { en: "Euripides", gr: "Ευριπίδης" }, character: { en: "Medea", gr: "Μήδεια" }, level: 1 },
+            { quote: "We’ll have to do without the cherry orchard, but the cherry orchard must never be forgotten.", play: "The Cherry Orchard", author: { en: "Chekhov", gr: "Τσέχωφ" }, character: { en: "Firs", gr: "Φιρς" }, level: 1 },
+            { quote: "To be born, or at any rate bred, in a hand-bag, whether it had handles or not, seems to me to display a contempt for the external claims of civilisation.", play: "The Importance of Being Earnest", author: { en: "Wilde", gr: "Ουάιλντ" }, character: { en: "Lady Bracknell", gr: "Λαίδη Μπράκνελ" }, level: 1 },
+            { quote: "How sharper than a serpent’s tooth it is to have a thankless child!", play: "King Lear", author: { en: "Shakespeare", gr: "Σαίξπηρ" }, character: { en: "King Lear", gr: "Βασιλιάς Ληρ" }, level: 1 },
+            { quote: "It’s life, Mama! I always figured when I got something, I would make something of it.", play: "A Raisin in the Sun", author: { en: "Hansberry", gr: "Χάνσμπερι" }, character: { en: "Walter Lee Younger", gr: "Γουόλτερ Λι Γιάνγκερ" }, level: 1 },
+            { quote: "I love you. And I hope you love me, too.", play: "Talley’s Folly", author: { en: "Wilson", gr: "Ουίλσον" }, character: { en: "Sally Talley", gr: "Σάλι Τάλι" }, level: 1 },
+            { quote: "My name is Helen, and I will now recount the sorrows I have suffered.", play: "Helen", author: { en: "Euripides", gr: "Ευριπίδης" }, character: { en: "Helen", gr: "Ελένη" }, level: 1 },
+            { quote: "I found god in myself, and I loved her but I hated her too.", play: "For Colored Girls…", author: { en: "Shange", gr: "Σάνγκε" }, character: { en: "The Choreopoem", gr: "Το Ποίημα" }, level: 1 },
+            { quote: "I’ve been a queen, and I’ve also been nobody.", play: "Shirley Valentine", author: { en: "Gems", gr: "Τζεμς" }, character: { en: "Shirley Valentine", gr: "Σίρλεϊ Βάλενταϊν" }, level: 1 },
+            { quote: "I am angry with you—anyway, I think I’m angry with somebody.", play: "Look Back in Anger", author: { en: "Osborne", gr: "Όσμπορν" }, character: { en: "Jimmy Porter", gr: "Τζίμι Πόρτερ" }, level: 1 },
+            { quote: "People never change.", play: "Betrayal", author: { en: "Pinter", gr: "Πίντερ" }, character: { en: "Emma", gr: "Έμμα" }, level: 1 },
+            { quote: "Charming creatures, burglars—they’re full of surprises.", play: "Loot", author: { en: "Orton", gr: "Όρτον" }, character: { en: "Hal", gr: "Χαλ" }, level: 1 },
+
+            // Level 2: The Thespian (22 Quotes)
+            { quote: "We don’t live alone. We are members of one body. We are responsible for each other.", play: "An Inspector Calls", author: { en: "Priestley", gr: "Πρίστλεϊ" }, character: { en: "Inspector Goole", gr: "Επιθεωρητής Γκουλ" }, level: 2 },
+            { quote: "I must stand on my own feet if I am to understand myself.", play: "A Doll’s House", author: { en: "Ibsen", gr: "Ίψεν" }, character: { en: "Nora Helmer", gr: "Νόρα Χέλμερ" }, level: 2 },
+            { quote: "Out, damned spot!—out, I say!", play: "Macbeth", author: { en: "Shakespeare", gr: "Σαίξπηρ" }, character: { en: "Lady Macbeth", gr: "Λαίδη Μάκβεθ" }, level: 2 },
+            { quote: "The difference between a lady and a flower girl is not how she behaves, but how she is treated.", play: "Pygmalion", author: { en: "Shaw", gr: "Σω" }, character: { en: "Eliza Doolittle", gr: "Ελάιζα Ντούλιτλ" }, level: 2 },
+            { quote: "Do any human beings ever realize life while they live it?", play: "Our Town", author: { en: "Wilder", gr: "Ουάιλντερ" }, character: { en: "Emily Webb", gr: "Έμιλυ Γουέμπ" }, level: 2 },
+            { quote: "You don’t change; when the world changes around you, you don’t change.", play: "Long Day’s Journey Into Night", author: { en: "O’Neill", gr: "Ο'Νιλ" }, character: { en: "James Tyrone", gr: "Τζέιμς Ταϊρόν" }, level: 2 },
+            { quote: "I believe that marriage is a delightful institution, but who wants to live in an institution?", play: "Private Lives", author: { en: "Coward", gr: "Κάουαρντ" }, character: { en: "Amanda Prynne", gr: "Αμάντα Πριν" }, level: 2 },
+            { quote: "Seem like God didn’t see fit to give the black man nothing but dreams—but He did give us children to make them dreams worth while.", play: "A Raisin in the Sun", author: { en: "Hansberry", gr: "Χάνσμπερι" }, character: { en: "Mama (Lena Younger)", gr: "Μάμα (Λίνα Γιάνγκερ)" }, level: 2 },
+            { quote: "When you’re miserable, you make the people around you miserable, too.", play: "The Odd Couple", author: { en: "Simon", gr: "Σάιμον" }, character: { en: "Oscar Madison", gr: "Όσκαρ Μάντισον" }, level: 2 },
+            { quote: "We’re shaped by what we suffer.", play: "The Bedbug", author: { en: "Mayakovsky", gr: "Μαγιακόφσκι" }, character: { en: "Prisypkin", gr: "Πρισίπκιν" }, level: 2 },
+            { quote: "I give you truth in the pleasant disguise of illusion.", play: "The Glass Menagerie", author: { en: "Williams", gr: "Ουίλιαμς" }, character: { en: "Tom Wingfield", gr: "Τομ Γουίνγκφιλντ" }, level: 2 },
+            { quote: "I think I deserve more than a shattered heart.", play: "Eurydice", author: { en: "Ruhl", gr: "Ρουλ" }, character: { en: "Eurydice", gr: "Ευρυδίκη" }, level: 2 },
+            { quote: "You can hurt a family without meaning to.", play: "’night, Mother", author: { en: "Norman", gr: "Νόρμαν" }, character: { en: "Jessie", gr: "Τζέσι" }, level: 2 },
+            { quote: "I want to breathe when I want to breathe.", play: "Crimes of the Heart", author: { en: "Henley", gr: "Χένλεϊ" }, character: { en: "Lenny Magrath", gr: "Λένι Μαγκράθ" }, level: 2 },
+            { quote: "The sane appear as strange to the mad as the mad to the sane.", play: "What the Butler Saw", author: { en: "Orton", gr: "Όρτον" }, character: { en: "Dr. Prentice", gr: "Δρ. Πρέντις" }, level: 2 },
+            { quote: "A room of expressionless faces staring blankly at my pain, so devoid of meaning there must be evil intent.", play: "4.48 Psychosis", author: { en: "Kane", gr: "Κέιν" }, character: { en: "Unnamed Patient", gr: "Ανώνυμος Ασθενής" }, level: 2 },
+            { quote: "You can’t expect life to be a constant round of parties and fun.", play: "The Deep Blue Sea", author: { en: "Rattigan", gr: "Ράτιγκαν" }, character: { en: "Hester Collyer", gr: "Έστερ Κόλιερ" }, level: 2 },
+            { quote: "I could stay here and get fat on all this talk.", play: "Steaming", author: { en: "Dunn", gr: "Νταν" }, character: { en: "Josie", gr: "Τζόσι" }, level: 2 },
+            { quote: "Freedom is the permission to make mistakes.", play: "Rutherford and Son", author: { en: "Sowerby", gr: "Σάουερμπι" }, character: { en: "Mary", gr: "Μαίρη" }, level: 2 },
+            { quote: "We don’t get to pick our ghosts, they pick us.", play: "Tribes", author: { en: "Raine", gr: "Ρέιν" }, character: { en: "Billy", gr: "Μπίλι" }, level: 2 },
+            { quote: "Truth is not a gift to be unwrapped; it is a blade to be wielded.", play: "Chimerica", author: { en: "Kirkwood", gr: "Κέρκγουντ" }, character: { en: "Tessa", gr: "Τέσσα" }, level: 2 },
+            { quote: "I can’t be a saviour, only a spectator.", play: "Fen", author: { en: "Churchill", gr: "Τσέρτσιλ" }, character: { en: "Lily", gr: "Λίλι" }, level: 2 },
+
+            // Level 3: The Lead Actor (22 Quotes)
+            { quote: "Mendacity is a system that we live in.", play: "Cat on a Hot Tin Roof", author: { en: "Williams", gr: "Ουίλιαμς" }, character: { en: "Big Daddy", gr: "Μπιγκ Ντάντι" }, level: 3 },
+            { quote: "What is to be done? Life goes on.", play: "Uncle Vanya", author: { en: "Chekhov", gr: "Τσέχωφ" }, character: { en: "Sonya", gr: "Σόνια" }, level: 3 },
+            { quote: "Some people build fences to keep people out—and other people build fences to keep people in.", play: "Fences", author: { en: "Wilson", gr: "Ουίλσον" }, character: { en: "Troy Maxson", gr: "Τρόι Μάξον" }, level: 3 },
+            { quote: "We’re all fools here, but I’m the biggest fool.", play: "The Government Inspector", author: { en: "Gogol", gr: "Γκόγκολ" }, character: { en: "Khlestakov", gr: "Χλεστάκοφ" }, level: 3 },
+            { quote: "There’s no such thing as one person, there are two in every one of us.", play: "Cloud Nine", author: { en: "Churchill", gr: "Τσέρτσιλ" }, character: { en: "Clive", gr: "Κλάιβ" }, level: 3 },
+            { quote: "Hope is a candle held high against the dark.", play: "The Snow Maiden", author: { en: "Ostrovsky", gr: "Οστρόφσκι" }, character: { en: "Lel", gr: "Λελ" }, level: 3 },
+            { quote: "We bury the dreamers and their dreams die with them.", play: "The Forest", author: { en: "Ostrovsky", gr: "Οστρόφσκι" }, character: { en: "Raisa", gr: "Ραΐσα" }, level: 3 },
+            { quote: "Life must go on; love cannot die in the dead of winter.", play: "Children of the Sun", author: { en: "Gorky", gr: "Γκόρκι" }, character: { en: "Sofya", gr: "Σοφία" }, level: 3 },
+            { quote: "We’ve got, like, nothing to lose here, so just go play the game.", play: "True West", author: { en: "Shepard", gr: "Σέπαρντ" }, character: { en: "Austin", gr: "Όστιν" }, level: 3 },
+            { quote: "My words will not be refuted.", play: "Topdog/Underdog", author: { en: "Parks", gr: "Παρκς" }, character: { en: "Lincoln", gr: "Λίνκολν" }, level: 3 },
+            { quote: "No matter how dark it gets, the stars still shine the brightest.", play: "Ruined", author: { en: "Nottage", gr: "Νότατζ" }, character: { en: "Mama Nadi", gr: "Μάμα Νάντι" }, level: 3 },
+            { quote: "I will go to the end of this road, and no further.", play: "The Night of the Iguana", author: { en: "Williams", gr: "Ουίλιαμς" }, character: { en: "Maxine Faulk", gr: "Μαξίν Φολκ" }, level: 3 },
+            { quote: "Settling for less than your best is a mortal sin.", play: "The Sisters Rosensweig", author: { en: "Wasserstein", gr: "Γουάσερσταϊν" }, character: { en: "Sara Goode", gr: "Σάρα Γκουντ" }, level: 3 },
+            { quote: "We are the stories we tell ourselves.", play: "Fires in the Mirror", author: { en: "Smith", gr: "Σμιθ" }, character: { en: "Michael", gr: "Μάικλ" }, level: 3 },
+            { quote: "Death is not a tragedy, Geneva. You should see a tragedy sometime.", play: "Dead Man’s Cell Phone", author: { en: "Ruhl", gr: "Ρουλ" }, character: { en: "Dwight", gr: "Ντουάιτ" }, level: 3 },
+            { quote: "There’s no use crying over spilled vengeance.", play: "Blues for an Alabama Sky", author: { en: "Cleage", gr: "Κλιτζ" }, character: { en: "Madeline White", gr: "Μάντλιν Γουάιτ" }, level: 3 },
+            { quote: "Somehow we survive the monsters in our heads.", play: "Pipeline", author: { en: "Morisseau", gr: "Μορισό" }, character: { en: "Nya", gr: "Νία" }, level: 3 },
+            { quote: "Perhaps it’s better to enjoy yourself than to be interesting.", play: "Top Girls", author: { en: "Churchill", gr: "Τσέρτσιλ" }, character: { en: "Marlene", gr: "Μαρλίν" }, level: 3 },
+            { quote: "Those who fight and run away live to fight another day.", play: "Light Shining in Buckinghamshire", author: { en: "Churchill", gr: "Τσέρτσιλ" }, character: { en: "Moses", gr: "Μόουζες" }, level: 3 },
+            { quote: "Love is all that matters, and yet it matters nothing in the end.", play: "The Effect", author: { en: "Prebble", gr: "Πρεμπλ" }, character: { en: "Connie", gr: "Κόνι" }, level: 3 },
+            { quote: "War is the revelation of man’s true nature.", play: "Serjeant Musgrave’s Dance", author: { en: "Arden", gr: "Άρντεν" }, character: { en: "Sergeant Musgrave", gr: "Λοχίας Μάσγκρεϊβ" }, level: 3 },
+            { quote: "Men are a disease of the female sex.", play: "Lysistrata", author: { en: "Aristophanes", gr: "Αριστοφάνης" }, character: { en: "Lysistrata", gr: "Λυσιστράτη" }, level: 3 },
+
+            // Level 4: The Director (22 Quotes)
+            { quote: "Nothing is funnier than unhappiness.", play: "Who’s Afraid of Virginia Woolf?", author: { en: "Albee", gr: "Άλμπι" }, character: { en: "Honey", gr: "Χάνι" }, level: 4 },
+            { quote: "The world only spins forward.", play: "Angels in America", author: { en: "Kushner", gr: "Κούσνερ" }, character: { en: "Prior Walter", gr: "Πράιορ Γουόλτερ" }, level: 4 },
+            { quote: "I can’t go on. I’ll go on.", play: "Endgame", author: { en: "Beckett", gr: "Μπέκετ" }, character: { en: "Clov", gr: "Κλοβ" }, level: 4 },
+            { quote: "When the world becomes absurd, we become absurd in response.", play: "The Bald Soprano", author: { en: "Ionesco", gr: "Ιονέσκο" }, character: { en: "Mr. Smith", gr: "Κύριος Σμιθ" }, level: 4 },
+            { quote: "We lack illusion and so we are bored.", play: "Six Characters in Search of an Author", author: { en: "Pirandello", gr: "Πιραντέλο" }, character: { en: "The Father", gr: "Ο Πατέρας" }, level: 4 },
+            { quote: "Reality is the worst of all possible nightmares.", play: "Blasted", author: { en: "Kane", gr: "Κέιν" }, character: { en: "Ian", gr: "Ίαν" }, level: 4 },
+            { quote: "Everyone is mad but me—and sometimes I wonder about you.", play: "Rhinoceros", author: { en: "Ionesco", gr: "Ιονέσκο" }, character: { en: "Bérenger", gr: "Μπερανζέ" }, level: 4 },
+            { quote: "It is from love alone that justice draws its strength.", play: "Don Carlos", author: { en: "Schiller", gr: "Σίλερ" }, character: { en: "Don Carlos", gr: "Ντον Κάρλος" }, level: 4 },
+            { quote: "Life is God’s laughter.", play: "Miss Julie", author: { en: "Strindberg", gr: "Στρίντμπεργκ" }, character: { en: "Miss Julie", gr: "Δεσποινίς Τζούλια" }, level: 4 },
+            { quote: "In this town, everybody has an opinion and nobody has a conscience.", play: "The Government Inspector", author: { en: "Gogol", gr: "Γκόγκολ" }, character: { en: "The Mayor", gr: "Ο Δήμαρχος" }, level: 4 },
+            { quote: "A woman’s tears can be as powerful as a tempest at sea.", play: "The Storm", author: { en: "Ostrovsky", gr: "Οστρόφσκι" }, character: { en: "Katerina", gr: "Κατερίνα" }, level: 4 },
+            { quote: "When the storm rages outside, the storm within a heart rages more fiercely.", play: "The Storm", author: { en: "Ostrovsky", gr: "Οστρόφσκι" }, character: { en: "Katerina", gr: "Κατερίνα" }, level: 4 },
+            { quote: "The soul starved for hope will feast on a crumb of lies.", play: "The Lower Depths", author: { en: "Gorky", gr: "Γκόρκι" }, character: { en: "Luka", gr: "Λούκα" }, level: 4 },
+            { quote: "It is the silent night that bears the weight of our darkest sins.", play: "The Power of Darkness", author: { en: "Tolstoy", gr: "Τολστόι" }, character: { en: "Nikita", gr: "Νικίτα" }, level: 4 },
+            { quote: "Time, the great teacher, trains us mercilessly.", play: "Three Sisters", author: { en: "Chekhov", gr: "Τσέχωφ" }, character: { en: "Masha", gr: "Μάσα" }, level: 4 },
+            { quote: "I feel my face and hands have lost their warmth in this dreary life.", play: "The Seagull", author: { en: "Chekhov", gr: "Τσέχωφ" }, character: { en: "Nina", gr: "Νίνα" }, level: 4 },
+            { quote: "Art is long, suffering is short.", play: "The Robbers", author: { en: "Schiller", gr: "Σίλερ" }, character: { en: "Karl Moor", gr: "Καρλ Μουρ" }, level: 4 },
+            { quote: "Reason is power, but madness is freedom.", play: "Jet of Blood", author: { en: "Artaud", gr: "Αρτώ" }, character: { en: "The Boy", gr: "Το Αγόρι" }, level: 4 },
+            { quote: "The impossible spectacle becomes the only truth.", play: "Henry IV", author: { en: "Pirandello", gr: "Πιραντέλο" }, character: { en: "Henry IV", gr: "Ερρίκος Δ'" }, level: 4 },
+            { quote: "We write our own tragedies, page by page.", play: "The Father", author: { en: "Strindberg", gr: "Στρίντμπεργκ" }, character: { en: "The Captain", gr: "Ο Λοχαγός" }, level: 4 },
+            { quote: "Everyone is entitled to their own truth.", play: "The Piano Teacher", author: { en: "Jelinek", gr: "Γέλινεκ" }, character: { en: "Erika Kohut", gr: "Έρικα Κόχουτ" }, level: 4 },
+            { quote: "Silence is the loudest scream of all.", play: "Antigone", author: { en: "Anouilh", gr: "Ανούιγ" }, character: { en: "Antigone", gr: "Αντιγόνη" }, level: 4 },
+
+            // Level 5: The Dramaturge (21 Quotes)
+            { quote: "Wonders are many, and none is more wonderful than man.", play: "Hippolytus", author: { en: "Euripides", gr: "Ευριπίδης" }, character: { en: "Chorus", gr: "Χορός" }, level: 5 },
+            { quote: "I was not born to share men’s hatred, but to love.", play: "Antigone", author: { en: "Sophocles", gr: "Σοφοκλής" }, character: { en: "Antigone", gr: "Αντιγόνη" }, level: 5 },
+            { quote: "No man loves the messenger who brings bad news.", play: "Oedipus Rex", author: { en: "Sophocles", gr: "Σοφοκλής" }, character: { en: "Creon", gr: "Κρέων" }, level: 5 },
+            { quote: "The law of the mighty Lord outweighs all human statutes.", play: "Agamemnon", author: { en: "Aeschylus", gr: "Αισχύλος" }, character: { en: "Chorus", gr: "Χορός" }, level: 5 },
+            { quote: "I weigh my words too heavily to speak at all.", play: "Phèdre", author: { en: "Racine", gr: "Ρακίνας" }, character: { en: "Phèdre", gr: "Φαίδρα" }, level: 5 },
+            { quote: "He who must conquer freedom every day earns it truly.", play: "Faust Part I", author: { en: "Goethe", gr: "Γκαίτε" }, character: { en: "Faust", gr: "Φάουστ" }, level: 5 },
+            { quote: "The greatest concern, dear friend, is to keep your conscience clear.", play: "Tartuffe", author: { en: "Molière", gr: "Μολιέρος" }, character: { en: "Orgon", gr: "Οργκόν" }, level: 5 },
+            { quote: "Noble though it be to fix the blame, to endure misfortune nobly is better.", play: "Prometheus Bound", author: { en: "Aeschylus", gr: "Αισχύλος" }, character: { en: "Chorus", gr: "Χορός" }, level: 5 },
+            { quote: "Why should I long for blessings, since all the gifts of heaven may perish?", play: "Seven Against Thebes", author: { en: "Aeschylus", gr: "Αισχύλος" }, character: { en: "Eteocles", gr: "Ετεοκλής" }, level: 5 },
+            { quote: "The gods stand by men barely till they are well grown; afterwards they detect their deficiencies.", play: "The Clouds", author: { en: "Aristophanes", gr: "Αριστοφάνης" }, character: { en: "Strepsiades", gr: "Στρεψιάδης" }, level: 5 },
+            { quote: "The soul is a stranger in its own body.", play: "Andromaque", author: { en: "Racine", gr: "Ρακίνας" }, character: { en: "Oreste", gr: "Ορέστης" }, level: 5 },
+            { quote: "To live is to choose; to choose is to risk.", play: "Caligula", author: { en: "Camus", gr: "Καμύ" }, character: { en: "Caligula", gr: "Καλιγούλας" }, level: 5 },
+            { quote: "We must invent ourselves anew every day.", play: "Blood Wedding", author: { en: "Lorca", gr: "Λόρκα" }, character: { en: "The Bride", gr: "Η Νύφη" }, level: 5 },
+        ];
+
+        const levels = [
+            { id: 1, name: "The Understudy", image: "2.jpg", score: 0, medal: null },
+            { id: 2, name: "The Thespian", image: "3.jpg", score: 0, medal: null },
+            { id: 3, name: "The Lead Actor", image: "4.jpg", score: 0, medal: null },
+            { id: 4, name: "The Director", image: "5.jpg", score: 0, medal: null },
+            { id: 5, name: "The Dramaturge", image: "6.jpg", score: 0, medal: null },
+        ];
+
+        // --- GAME STATE ---
+        let currentLevelId = 0;
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let levelQuestions = [];
+        let currentCorrectAnswer = null;
+
+        // --- DOM ELEMENTS ---
+        const introScreen = document.getElementById('intro-screen');
+        const levelSelectScreen = document.getElementById('level-select-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const medallionsContainer = document.getElementById('medallions-container');
+
+        // --- SCREEN & MODAL MANAGEMENT ---
+        function showScreen(screen) {
+            introScreen.classList.add('hidden');
+            levelSelectScreen.classList.add('hidden');
+            gameScreen.classList.add('hidden');
+            screen.classList.remove('hidden');
+        }
+
+        function showLevelSelect() {
+            renderMedallions();
+            showScreen(levelSelectScreen);
+        }
+
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.remove('hidden');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        function showInfoModal(title, text) {
+            document.getElementById('info-modal-title').textContent = title;
+            document.getElementById('info-modal-text').textContent = text;
+            openModal('info-modal');
+        }
+
+        function confirmQuitLevel() {
+            openModal('quit-confirm-modal');
+        }
+
+        // --- GAME LOGIC ---
+        function renderMedallions() {
+            medallionsContainer.innerHTML = '';
+            levels.forEach(level => {
+                const medallion = document.createElement('div');
+                medallion.innerHTML = `
+                    <div class="level-medallion rounded-full aspect-square bg-cover bg-center ${level.medal ? 'active ' + level.medal : ''}" style="background-image: url('${level.image}')"></div>
+                    <p class="text-center mt-2 font-playfair text-xl text-yellow-300">${level.name}</p>
+                    ${level.medal ? `<p class="text-center text-sm capitalize">${level.medal} Medal</p>` : ''}
+                `;
+                medallion.onclick = () => startLevel(level.id);
+                medallionsContainer.appendChild(medallion);
+            });
+        }
+
+        function startLevel(levelId) {
+            currentLevelId = levelId;
+            currentQuestionIndex = 0;
+            score = 0;
+            
+            const allLevelQuotes = quotesDB.filter(q => q.level === levelId);
+            levelQuestions = allLevelQuotes.sort(() => 0.5 - Math.random()).slice(0, 20);
+            
+            if (levelQuestions.length === 0) {
+                showInfoModal("No Questions", "No questions are available for this level yet!");
+                return;
+            }
+
+            document.getElementById('total-questions').textContent = levelQuestions.length;
+            const nextBtn = document.getElementById('next-question-btn');
+            nextBtn.textContent = "Next Question";
+            nextBtn.onclick = nextQuestion;
+
+            showScreen(gameScreen);
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            document.getElementById('bonus-area').classList.add('hidden');
+            document.getElementById('feedback-area').classList.add('hidden');
+            document.getElementById('multiple-choice-area').classList.remove('hidden');
+            document.getElementById('author-input').value = '';
+            document.getElementById('character-input').value = '';
+
+            const question = levelQuestions[currentQuestionIndex];
+            currentCorrectAnswer = question;
+
+            document.getElementById('question-counter').textContent = `${currentQuestionIndex + 1}`;
+            document.getElementById('score-counter').textContent = score;
+            document.getElementById('quote-text').innerHTML = `&ldquo;${question.quote}&rdquo;`;
+
+            const choices = generateChoices(question.play);
+            const choiceButtonsContainer = document.getElementById('choice-buttons');
+            choiceButtonsContainer.innerHTML = '';
+            choices.forEach(choice => {
+                const button = document.createElement('button');
+                button.textContent = choice;
+                button.className = "btn choice-btn w-full bg-gray-800 border border-yellow-600/50 hover:bg-gray-700 text-white font-bold py-3 px-4 rounded-lg";
+                button.onclick = () => checkPlayAnswer(choice, button);
+                choiceButtonsContainer.appendChild(button);
+            });
+        }
+
+        function generateChoices(correctPlay) {
+            const allPlays = [...new Set(quotesDB.map(q => q.play))];
+            let choices = [correctPlay];
+            while (choices.length < 4) {
+                const randomPlay = allPlays[Math.floor(Math.random() * allPlays.length)];
+                if (!choices.includes(randomPlay)) {
+                    choices.push(randomPlay);
+                }
+            }
+            return choices.sort(() => 0.5 - Math.random());
+        }
+
+        function checkPlayAnswer(selectedPlay, button) {
+            const isCorrect = selectedPlay === currentCorrectAnswer.play;
+            
+            const buttons = document.querySelectorAll('.choice-btn');
+            buttons.forEach(b => {
+                b.disabled = true;
+                if (b.textContent === currentCorrectAnswer.play) {
+                    b.classList.add('correct-answer');
+                }
+            });
+
+            if (isCorrect) {
+                score += 10;
+                document.getElementById('score-counter').textContent = score;
+                button.classList.add('correct-answer');
+                setTimeout(() => {
+                    document.getElementById('multiple-choice-area').classList.add('hidden');
+                    document.getElementById('bonus-area').classList.remove('hidden');
+                }, 1000);
+            } else {
+                button.classList.add('incorrect-answer');
+                setTimeout(() => {
+                    showFeedback({ playCorrect: false });
+                }, 1000);
+            }
+        }
+        
+        function submitBonusAnswers() {
+            const authorInput = document.getElementById('author-input').value.trim();
+            const characterInput = document.getElementById('character-input').value.trim();
+
+            const authorAnswerEn = currentCorrectAnswer.author.en;
+            const authorAnswerGr = currentCorrectAnswer.author.gr;
+            const characterAnswerEn = currentCorrectAnswer.character.en;
+            const characterAnswerGr = currentCorrectAnswer.character.gr;
+
+            let authorPoints = 0;
+            if (authorInput && (levenshtein(authorInput, authorAnswerEn) <= 2 || levenshtein(authorInput, authorAnswerGr) <= 2)) {
+                authorPoints = 5;
+                score += authorPoints;
+            }
+
+            let characterPoints = 0;
+            if (characterInput && (levenshtein(characterInput, characterAnswerEn) <= 2 || levenshtein(characterInput, characterAnswerGr) <= 2)) {
+                characterPoints = 5;
+                score += characterPoints;
+            }
+            
+            document.getElementById('score-counter').textContent = score;
+            showFeedback({ playCorrect: true, authorBonus: authorPoints, characterBonus: characterPoints });
+        }
+
+        function showFeedback(results) {
+            document.getElementById('multiple-choice-area').classList.add('hidden');
+            document.getElementById('bonus-area').classList.add('hidden');
+            document.getElementById('feedback-area').classList.remove('hidden');
+            
+            const titleEl = document.getElementById('feedback-title');
+            const textEl = document.getElementById('feedback-text');
+            
+            if (results.playCorrect) {
+                titleEl.textContent = "Correct!";
+                titleEl.className = "font-playfair text-3xl font-bold mb-2 text-green-400";
+                
+                let feedbackHTML = `<p>+10 points for guessing the play correctly!</p>`;
+                
+                if (results.authorBonus > 0) {
+                    feedbackHTML += `<p class="text-green-300">+${results.authorBonus} bonus points for naming the author!</p>`;
+                } else {
+                    feedbackHTML += `<p class="text-red-400">The author was <strong>${currentCorrectAnswer.author.en}</strong>.</p>`;
+                }
+                
+                if (results.characterBonus > 0) {
+                    feedbackHTML += `<p class="text-green-300">+${results.characterBonus} bonus points for naming the character!</p>`;
+                } else {
+                    feedbackHTML += `<p class="text-red-400">The character was <strong>${currentCorrectAnswer.character.en}</strong>.</p>`;
+                }
+                textEl.innerHTML = feedbackHTML;
+
+            } else {
+                titleEl.textContent = "Not Quite...";
+                titleEl.className = "font-playfair text-3xl font-bold mb-2 text-red-400";
+                textEl.innerHTML = `<p>The correct play was <strong>${currentCorrectAnswer.play}</strong> by ${currentCorrectAnswer.author.en}, and the line was spoken by <strong>${currentCorrectAnswer.character.en}</strong>.</p>`;
+            }
+
+            if (currentQuestionIndex >= levelQuestions.length - 1) {
+                const nextBtn = document.getElementById('next-question-btn');
+                nextBtn.textContent = "Finish Level";
+                nextBtn.onclick = finishLevel;
+            }
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            loadQuestion();
+        }
+
+        function finishLevel() {
+            const level = levels.find(l => l.id === currentLevelId);
+            const maxScore = levelQuestions.length * 20;
+            const percentage = maxScore > 0 ? (score / maxScore) * 100 : 0;
+
+            let medal = 'bronze';
+            if (percentage >= 90) medal = 'gold';
+            else if (percentage >= 70) medal = 'silver';
+            
+            if (!level.medal || (level.medal === 'bronze' && (medal === 'silver' || medal === 'gold')) || (level.medal === 'silver' && medal === 'gold')) {
+                level.medal = medal;
+            }
+            level.score = Math.max(level.score, score);
+            
+            const modalBox = document.getElementById('finish-level-box');
+            modalBox.innerHTML = `
+                <h3 class="font-playfair text-3xl text-yellow-400 mb-2">Level Complete!</h3>
+                <p class="text-lg mb-4">Your score: ${score}/${maxScore}</p>
+                <p class="text-lg mb-6">You earned a <span class="capitalize font-bold">${medal}</span> medal!</p>
+                <button onclick="closeModal('finish-level-modal'); showLevelSelect();" class="btn w-full bg-yellow-500 hover:bg-yellow-400 text-gray-900 font-bold py-3 px-4 rounded-lg text-lg">Back to Levels</button>
+            `;
+            openModal('finish-level-modal');
+        }
+
+        // --- INITIALIZATION ---
+        window.onload = () => {
+            showScreen(introScreen);
+        };
+    </script>
+</body>
+</html>
